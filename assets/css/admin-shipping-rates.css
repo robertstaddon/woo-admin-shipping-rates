@@ -1,0 +1,388 @@
+/**
+ * WooCommerce Admin Shipping Rates — Modal & Order Screen Styles
+ *
+ * Designed to look native in both stock WooCommerce Admin and the Dashify Pro
+ * admin reskin (explicitly guarding against Dashify's unscoped input/button rules).
+ */
+
+/* Ensure modal content sits cleanly above WP Admin Bar, Dashify Pro navigation, and backdrop. */
+.wasr-modal .wc-backbone-modal-content {
+	z-index: 100001;
+}
+
+.wasr-modal + .wc-backbone-modal-backdrop {
+	z-index: 100000;
+}
+
+/* Action bar button spacing (works cleanly with Dashify Pro's .button bevel styles). */
+#woocommerce-order-items .wc-order-bulk-actions .wasr-calculate-shipping {
+	margin-inline-start: 4px;
+}
+
+/* Guard button alignment against Dashify Pro's `.button:active { line-height: 2px; padding-top: 2px; }`. */
+.wasr-modal footer .button:active,
+#woocommerce-order-items .wasr-calculate-shipping:active {
+	line-height: normal !important;
+	padding-top: 0 !important;
+}
+
+/* Modal container sizing & rounded polish (harmonizes with Dashify Pro's 0.75rem/1rem surfaces). */
+.wasr-modal .wc-backbone-modal-content {
+	width: min(620px, 94vw);
+	min-width: 0;
+	max-width: 94vw;
+	border-radius: 12px;
+	overflow: hidden;
+}
+
+.wasr-modal .wc-backbone-modal-main {
+	padding-bottom: 64px;
+}
+
+.wasr-modal .wc-backbone-modal-header {
+	padding: 14px 58px 14px 20px;
+}
+
+.wasr-modal .wc-backbone-modal-header h1 {
+	font-size: 16px;
+	font-weight: 600;
+	line-height: 1.4;
+}
+
+.wasr-modal .wasr-modal-body {
+	padding: 16px 20px 20px;
+	max-height: 62vh;
+	overflow-y: auto;
+	box-sizing: border-box;
+}
+
+/* Summary card (Destination, Zone, Package). */
+.wasr-modal-summary {
+	background: #f8f9fa;
+	border: 1px solid #e2e4e7;
+	border-radius: 8px;
+	padding: 10px 14px;
+	margin-bottom: 14px;
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.wasr-summary-row {
+	display: flex;
+	align-items: baseline;
+	gap: 10px;
+	font-size: 13px;
+	line-height: 1.45;
+}
+
+.wasr-summary-label {
+	color: #646970;
+	font-weight: 500;
+	min-width: 98px;
+	flex-shrink: 0;
+}
+
+.wasr-summary-value {
+	color: #1d2327;
+	font-weight: 500;
+	word-break: break-word;
+}
+
+.wasr-badge {
+	display: inline-block;
+	font-size: 11px;
+	font-weight: 500;
+	line-height: 1.4;
+	padding: 1px 7px;
+	border-radius: 999px;
+	margin-inline-start: 6px;
+	vertical-align: middle;
+}
+
+.wasr-badge-fallback {
+	background: #fcf0e1;
+	color: #7a4b00;
+	border: 1px solid #f0d2a8;
+}
+
+/* Inline notices inside modal. */
+.wasr-modal-notices:empty {
+	display: none;
+}
+
+.wasr-modal-notices {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	margin-bottom: 14px;
+}
+
+.wasr-notice {
+	padding: 9px 12px;
+	border-radius: 6px;
+	font-size: 12.5px;
+	line-height: 1.45;
+	border: 1px solid transparent;
+	border-inline-start-width: 3px;
+}
+
+.wasr-notice-error {
+	background: #fcf0f1;
+	border-color: #f2c6c9;
+	border-inline-start-color: #d63638;
+	color: #6b1a1c;
+}
+
+.wasr-notice-warning {
+	background: #fcf9e8;
+	border-color: #f0dfb1;
+	border-inline-start-color: #dba617;
+	color: #5c4300;
+}
+
+.wasr-notice-info {
+	background: #f0f6fc;
+	border-color: #c5d9ed;
+	border-inline-start-color: #2271b1;
+	color: #1d3a56;
+}
+
+/* Loading and empty states. */
+.wasr-loading-state {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	padding: 36px 16px;
+	text-align: center;
+	gap: 10px;
+}
+
+.wasr-loading-state .spinner {
+	float: none;
+	margin: 0;
+}
+
+.wasr-loading-text {
+	margin: 0;
+	font-size: 13px;
+	color: #50575e;
+}
+
+.wasr-empty-state {
+	padding: 18px 14px;
+	background: #f8f9fa;
+	border: 1px dashed #c3c4c7;
+	border-radius: 8px;
+	color: #50575e;
+	font-size: 13px;
+	line-height: 1.5;
+	margin-bottom: 12px;
+}
+
+/* Carrier / Shipping Method Groups. */
+.wasr-rate-groups {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+}
+
+.wasr-rate-group {
+	border: 1px solid #e2e4e7;
+	border-radius: 8px;
+	overflow: hidden;
+	background: #fff;
+}
+
+.wasr-rate-group-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: 9px 14px;
+	background: #f6f7f7;
+	border-bottom: 1px solid #e2e4e7;
+}
+
+.wasr-rate-group-title {
+	margin: 0 !important;
+	padding: 0 !important;
+	font-size: 13px !important;
+	font-weight: 600 !important;
+	color: #1d2327;
+	line-height: 1.3;
+}
+
+.wasr-rate-group-count {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 22px;
+	height: 20px;
+	padding: 0 6px;
+	border-radius: 999px;
+	background: #e8eaed;
+	color: #3c434a;
+	font-size: 11px;
+	font-weight: 600;
+}
+
+.wasr-group-empty-note {
+	margin: 0;
+	padding: 11px 14px;
+	font-size: 12.5px;
+	color: #646970;
+	font-style: italic;
+}
+
+/* Rate Option Rows. */
+.wasr-rate-list {
+	display: flex;
+	flex-direction: column;
+}
+
+.wasr-rate-option {
+	display: flex;
+	align-items: flex-start;
+	gap: 10px;
+	padding: 11px 14px;
+	border-bottom: 1px solid #f0f0f1;
+	cursor: pointer;
+	transition: background-color 0.12s ease;
+	margin: 0;
+}
+
+.wasr-rate-option:last-child {
+	border-bottom: none;
+}
+
+.wasr-rate-option:hover {
+	background-color: #f8f9fb;
+}
+
+.wasr-rate-option.is-selected {
+	background-color: #f0f6fc;
+}
+
+/*
+ * Dashify Pro compatibility:
+ * dashify-order-styles.css applies `input:not([type=checkbox], [type=submit]) { border-radius: 0.5rem !important; background-color: #fdfdfd !important; }`,
+ * which squares off radio buttons. Explicitly enforce circular radios here.
+ */
+.wasr-modal input[type="radio"] {
+	border-radius: 50% !important;
+	background-color: #fff !important;
+	width: 16px;
+	height: 16px;
+	min-width: 16px;
+	margin: 2px 0 0 !important;
+	flex-shrink: 0;
+}
+
+.wasr-modal input[type="radio"]:checked {
+	border-color: #303030;
+}
+
+.wasr-rate-info {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+.wasr-rate-label {
+	font-size: 13px;
+	font-weight: 500;
+	color: #1d2327;
+	line-height: 1.4;
+}
+
+.wasr-rate-meta {
+	font-size: 11.5px;
+	color: #646970;
+	line-height: 1.35;
+}
+
+.wasr-rate-cost {
+	font-size: 13.5px;
+	font-weight: 600;
+	color: #1d2327;
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+	margin-inline-start: 12px;
+}
+
+/* Modal Footer (keep-existing toggle on left, buttons on right). */
+.wasr-modal .wasr-modal-footer {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 12px 20px;
+	box-sizing: border-box;
+}
+
+.wasr-modal .wasr-modal-footer .inner {
+	display: contents;
+}
+
+.wasr-footer-left {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+.wasr-keep-existing-label {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	font-size: 12.5px;
+	color: #3c434a;
+	cursor: pointer;
+	user-select: none;
+}
+
+.wasr-keep-existing-label[hidden] {
+	display: none;
+}
+
+.wasr-keep-existing-label input[type="checkbox"] {
+	margin: 0;
+}
+
+.wasr-modal .wc-backbone-modal-buttons {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	flex-shrink: 0;
+	float: none;
+	text-align: end;
+}
+
+.wasr-modal .wc-backbone-modal-buttons .button {
+	margin: 0;
+}
+
+@media screen and (max-width: 600px) {
+	.wasr-modal .wc-backbone-modal-main {
+		padding-bottom: 108px;
+	}
+
+	.wasr-modal .wasr-modal-footer {
+		flex-direction: column;
+		align-items: stretch;
+	}
+
+	.wasr-modal .wc-backbone-modal-buttons {
+		justify-content: flex-end;
+	}
+
+	.wasr-summary-row {
+		flex-direction: column;
+		gap: 2px;
+	}
+
+	.wasr-summary-label {
+		min-width: 0;
+	}
+}
