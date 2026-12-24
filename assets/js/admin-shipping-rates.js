@@ -66,6 +66,7 @@
 	 */
 	function readOrderAddress( prefix ) {
 		return {
+			company:   readField( '#_' + prefix + '_company' ),
 			country:   readField( '#_' + prefix + '_country' ),
 			state:     readField( '#_' + prefix + '_state' ),
 			postcode:  readField( '#_' + prefix + '_postcode' ),
@@ -368,10 +369,10 @@
 			var rateCount = rates.length;
 
 			html += '<section class="wasr-rate-group" data-method-id="' + escapeHtml( group.method_id || '' ) + '">';
-			html += '<header class="wasr-rate-group-header">';
+			html += '<div class="wasr-rate-group-header">';
 			html += '<h2 class="wasr-rate-group-title">' + escapeHtml( group.title || group.method_title || group.method_id ) + '</h2>';
 			html += '<span class="wasr-rate-group-count">' + escapeHtml( String( rateCount ) ) + '</span>';
-			html += '</header>';
+			html += '</div>';
 
 			if ( rateCount > 0 ) {
 				html += '<div class="wasr-rate-list" role="radiogroup">';

@@ -3,7 +3,7 @@
  * Plugin Name:       WooCommerce Admin Shipping Rates
  * Plugin URI:        https://github.com/abundantdesigns/woo-admin-shipping-rates
  * Description:       Calculate and apply live shipping rates (USPS, FedEx, and all enabled Shipping Zone methods) directly on WooCommerce admin manual and editable orders.
- * Version:           1.0.1
+ * Version:           1.0.3
  * Author:            Abundant Designs
  * Author URI:        https://abundantdesigns.com
  * Update URI:        https://manage.abundantdesigns.com/wp-json/update-server/woo-admin-shipping-rates/
@@ -24,7 +24,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'WASR_VERSION', '1.0.1' );
+define( 'WASR_VERSION', '1.0.3' );
 define( 'WASR_FILE', __FILE__ );
 define( 'WASR_DIR', plugin_dir_path( __FILE__ ) );
 define( 'WASR_URL', plugin_dir_url( __FILE__ ) );

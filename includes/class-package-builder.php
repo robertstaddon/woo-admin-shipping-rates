@@ -24,6 +24,7 @@ class Package_Builder {
 	 * @var string[]
 	 */
 	private const ADDRESS_KEYS = array(
+		'company',
 		'country',
 		'state',
 		'postcode',
@@ -113,6 +114,9 @@ class Package_Builder {
 				continue;
 			}
 
+			// Match WC_Cart integer quantities for whole-number items (avoids strict int checks in carrier packers).
+			$package_qty = ( (float) (int) $qty === $qty ) ? (int) $qty : $qty;
+
 			$ratio = ( $saved_qty > 0 ) ? ( $qty / $saved_qty ) : 1.0;
 
 			$line_subtotal     = (float) $item->get_subtotal() * $ratio;
@@ -146,7 +150,7 @@ class Package_Builder {
 				'product_id'        => $item->get_product_id(),
 				'variation_id'      => $item->get_variation_id(),
 				'variation'         => $variation_data,
-				'quantity'          => $qty,
+				'quantity'          => $package_qty,
 				'data'              => $product,
 				'data_hash'         => md5( (string) $item_id . ':' . (string) $product->get_id() ),
 				'line_subtotal'     => $line_subtotal,

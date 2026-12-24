@@ -51,10 +51,18 @@ class Rate_Calculator {
 		$prev_customer = WC()->customer;
 		$prev_cart     = WC()->cart;
 
+		// Carriers such as WooCommerce FedEx Shipping (WC_Shipping_Fedex::is_cart_or_shipping())
+		// bail out of calculate_shipping() unless is_cart() or is_checkout() is true.
+		$force_checkout_context = static function (): bool {
+			return true;
+		};
+
 		try {
 			WC()->session  = new Null_Session_Handler( $order->get_customer_id() ?: 'wasr_' . $order->get_id() );
 			WC()->customer = $this->create_temp_customer( $order, $destination, $billing );
 			WC()->cart     = new Order_Cart_Proxy( $order, $package );
+
+			add_filter( 'woocommerce_is_checkout', $force_checkout_context, 999 );
 
 			$shipping = WC()->shipping();
 			if ( ! $shipping ) {
@@ -76,11 +84,12 @@ class Rate_Calculator {
 				$warnings[] = __( 'The destination country is not enabled in WooCommerce shipping locations. Only local pickup methods (if configured) can be offered.', 'woo-admin-shipping-rates' );
 			}
 
-			$methods       = $shipping->load_shipping_methods( $package );
-			$method_meta   = array();
-			$method_errors = array();
-			$all_rates     = array();
-			$rate_groups   = array();
+			$methods          = $shipping->load_shipping_methods( $package );
+			$method_meta      = array();
+			$method_errors    = array();
+			$raw_method_count = array();
+			$all_rates        = array();
+			$rate_groups      = array();
 
 			foreach ( $methods as $shipping_method ) {
 				if ( ! $shipping_method instanceof \WC_Shipping_Method ) {
@@ -110,11 +119,21 @@ class Rate_Calculator {
 				);
 
 				try {
-					do_action( 'woocommerce_before_get_rates_for_package', $package, $shipping_method );
-					$method_rates = $shipping_method->get_rates_for_package( $package );
-					do_action( 'woocommerce_after_get_rates_for_package', $package, $shipping_method );
+					WC()->session->set( 'wc_notices', array() );
 
-					if ( is_array( $method_rates ) && ! empty( $method_rates ) ) {
+					$is_available = (bool) $shipping_method->is_available( $package );
+					$method_rates = array();
+
+					if ( $is_available ) {
+						do_action( 'woocommerce_before_get_rates_for_package', $package, $shipping_method );
+						$method_rates = $shipping_method->get_rates_for_package( $package );
+						do_action( 'woocommerce_after_get_rates_for_package', $package, $shipping_method );
+					}
+
+					$raw_count                      = is_array( $method_rates ) ? count( $method_rates ) : 0;
+					$raw_method_count[ $group_key ] = $raw_count;
+
+					if ( $raw_count > 0 ) {
 						foreach ( $method_rates as $rate_id => $rate ) {
 							if ( $rate instanceof \WC_Shipping_Rate ) {
 								$all_rates[ (string) $rate_id ]   = $rate;
@@ -122,7 +141,33 @@ class Rate_Calculator {
 							}
 						}
 					} else {
-						$method_errors[ $group_key ] = $this->get_empty_method_message( $shipping_method );
+						$captured_notices = $this->extract_error_notices( WC()->session->get( 'wc_notices', array() ) );
+
+						if ( 'free_shipping' !== $shipping_method->id ) {
+							$logger->info(
+								sprintf(
+									'Order #%d: shipping method %s (instance #%d) returned 0 rates [is_available=%s, destination=%s/%s/%s, items=%d, notices=%s]',
+									$order->get_id(),
+									$shipping_method->id,
+									(int) $shipping_method->get_instance_id(),
+									$is_available ? 'true' : 'false',
+									$destination['country'] ?? '',
+									$destination['state'] ?? '',
+									$destination['postcode'] ?? '',
+									count( $package['contents'] ?? array() ),
+									! empty( $captured_notices ) ? implode( ' | ', $captured_notices ) : 'none'
+								),
+								array( 'source' => 'woo-admin-shipping-rates' )
+							);
+						}
+
+						if ( ! empty( $captured_notices ) ) {
+							$method_errors[ $group_key ] = $captured_notices[0];
+						} elseif ( ! $is_available ) {
+							$method_errors[ $group_key ] = $this->get_unavailable_method_message( $shipping_method );
+						} else {
+							$method_errors[ $group_key ] = $this->get_empty_method_message( $shipping_method );
+						}
 					}
 				} catch ( \Throwable $e ) {
 					$logger->error(
@@ -188,15 +233,16 @@ class Rate_Calculator {
 					);
 				}
 
-				$cost  = (float) $rate->get_cost();
-				$taxes = $rate->get_taxes();
-				$meta  = $rate->get_meta_data();
+				$cost          = (float) $rate->get_cost();
+				$taxes         = $rate->get_taxes();
+				$meta          = $rate->get_meta_data();
+				$decoded_label = $this->decode_label( (string) $rate->get_label() );
 
 				$rates_map[ $rate_id_str ] = array(
 					'id'          => $rate_id_str,
 					'method_id'   => (string) $rate->get_method_id(),
 					'instance_id' => (int) $rate->get_instance_id(),
-					'label'       => (string) $rate->get_label(),
+					'label'       => $decoded_label,
 					'cost'        => wc_format_decimal( $cost ),
 					'taxes'       => is_array( $taxes ) ? $taxes : array(),
 					'tax_status'  => method_exists( $rate, 'get_tax_status' ) ? (string) $rate->get_tax_status() : 'taxable',
@@ -207,7 +253,7 @@ class Rate_Calculator {
 					'rate_id'        => $rate_id_str,
 					'method_id'      => (string) $rate->get_method_id(),
 					'instance_id'    => (int) $rate->get_instance_id(),
-					'label'          => (string) $rate->get_label(),
+					'label'          => $decoded_label,
 					'cost'           => $cost,
 					'formatted_cost' => wp_strip_all_tags( wc_price( $cost, array( 'currency' => $currency ) ) ),
 					'cost_html'      => wc_price( $cost, array( 'currency' => $currency ) ),
@@ -218,7 +264,30 @@ class Rate_Calculator {
 			$groups = array();
 			foreach ( $method_meta as $group_key => $meta ) {
 				$rates = $grouped_rates[ $group_key ] ?? array();
-				$note  = empty( $rates ) ? ( $method_errors[ $group_key ] ?? '' ) : '';
+
+				// Omit ineligible Free Shipping from the modal so it does not clutter available carrier options.
+				if ( 'free_shipping' === $meta['method_id'] && empty( $rates ) ) {
+					continue;
+				}
+
+				$note = '';
+				if ( empty( $rates ) ) {
+					if ( ( $raw_method_count[ $group_key ] ?? 0 ) > 0 ) {
+						$note = __( 'Rates were calculated by this carrier but hidden by a store shipping filter.', 'woo-admin-shipping-rates' );
+						$logger->info(
+							sprintf(
+								'Order #%d: shipping method %s (instance #%d) produced %d raw rate(s) that were subsequently filtered out by woocommerce_package_rates.',
+								$order->get_id(),
+								$meta['method_id'],
+								$meta['instance_id'],
+								$raw_method_count[ $group_key ]
+							),
+							array( 'source' => 'woo-admin-shipping-rates' )
+						);
+					} else {
+						$note = $method_errors[ $group_key ] ?? '';
+					}
+				}
 
 				$groups[] = array(
 					'group_key'    => $group_key,
@@ -238,6 +307,7 @@ class Rate_Calculator {
 				'warnings'  => $warnings,
 			);
 		} finally {
+			remove_filter( 'woocommerce_is_checkout', $force_checkout_context, 999 );
 			WC()->session  = $prev_session;
 			WC()->customer = $prev_customer;
 			WC()->cart     = $prev_cart;
@@ -255,6 +325,7 @@ class Rate_Calculator {
 	private function create_temp_customer( \WC_Order $order, array $destination, array $billing ): \WC_Customer {
 		$customer = new \WC_Customer( 0, false );
 
+		$customer->set_shipping_company( $destination['company'] ?? '' );
 		$customer->set_shipping_country( $destination['country'] ?? '' );
 		$customer->set_shipping_state( $destination['state'] ?? '' );
 		$customer->set_shipping_postcode( $destination['postcode'] ?? '' );
@@ -262,6 +333,7 @@ class Rate_Calculator {
 		$customer->set_shipping_address_1( $destination['address_1'] ?? '' );
 		$customer->set_shipping_address_2( $destination['address_2'] ?? '' );
 
+		$customer->set_billing_company( ( $billing['company'] ?? '' ) ?: ( $destination['company'] ?? '' ) );
 		$customer->set_billing_country( ( $billing['country'] ?? '' ) ?: ( $destination['country'] ?? '' ) );
 		$customer->set_billing_state( ( $billing['state'] ?? '' ) ?: ( $destination['state'] ?? '' ) );
 		$customer->set_billing_postcode( ( $billing['postcode'] ?? '' ) ?: ( $destination['postcode'] ?? '' ) );
@@ -316,6 +388,20 @@ class Rate_Calculator {
 	}
 
 	/**
+	 * Provide an informative message when a shipping method reports is_available() = false.
+	 *
+	 * @param \WC_Shipping_Method $method Shipping method instance.
+	 * @return string
+	 */
+	private function get_unavailable_method_message( \WC_Shipping_Method $method ): string {
+		if ( 'free_shipping' === $method->id ) {
+			return __( 'Not eligible for this order (minimum amount or coupon condition not met).', 'woo-admin-shipping-rates' );
+		}
+
+		return __( 'Not available for this destination or package.', 'woo-admin-shipping-rates' );
+	}
+
+	/**
 	 * Provide an informative message when an enabled shipping method returns zero rates.
 	 *
 	 * @param \WC_Shipping_Method $method Shipping method instance.
@@ -326,7 +412,41 @@ class Rate_Calculator {
 			return __( 'Not eligible for this order (minimum amount or coupon condition not met).', 'woo-admin-shipping-rates' );
 		}
 
-		return __( 'No rates returned for this destination and package.', 'woo-admin-shipping-rates' );
+		return __( 'No rates returned for this destination and package. Check WooCommerce → Status → Logs for carrier API details.', 'woo-admin-shipping-rates' );
+	}
+
+	/**
+	 * Decode HTML entities in carrier rate labels (e.g., &#8482; / &#0174; from USPS)
+	 * so plain-text rendering displays ™ and ® cleanly without double-escaping.
+	 *
+	 * @param string $label Raw shipping rate label.
+	 * @return string
+	 */
+	private function decode_label( string $label ): string {
+		return html_entity_decode( wp_strip_all_tags( $label ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+	}
+
+	/**
+	 * Extract readable error messages from ephemeral WooCommerce session notices.
+	 *
+	 * @param mixed $notices Raw wc_notices array from session.
+	 * @return string[]
+	 */
+	private function extract_error_notices( $notices ): array {
+		$messages = array();
+		if ( ! is_array( $notices ) || empty( $notices['error'] ) || ! is_array( $notices['error'] ) ) {
+			return $messages;
+		}
+
+		foreach ( $notices['error'] as $notice ) {
+			$text = is_array( $notice ) ? ( $notice['notice'] ?? '' ) : (string) $notice;
+			$text = trim( $this->decode_label( (string) $text ) );
+			if ( '' !== $text ) {
+				$messages[] = $text;
+			}
+		}
+
+		return array_values( array_unique( $messages ) );
 	}
 
 	/**
@@ -353,7 +473,7 @@ class Rate_Calculator {
 				continue;
 			}
 
-			$clean_value = trim( wp_strip_all_tags( (string) $value ) );
+			$clean_value = trim( $this->decode_label( (string) $value ) );
 			if ( '' === $clean_value ) {
 				continue;
 			}
